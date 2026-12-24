@@ -1,6 +1,6 @@
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tulipa de Natal</title>
 <style>body{margin:0;background:#090914;overflow:hidden}canvas{display:block;width:100vw;height:100dvh}</style>
-<canvas role="img" aria-label="Tulipa lilás em caracteres ASCII que se abre lentamente"></canvas>
+<canvas role="img" aria-label="Tulipa lilás em caracteres ASCII que se abre lentamente sob a lua, em um campo de tulipas com neve caindo"></canvas>
 <script>
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),{sin,cos,PI,sqrt}=Math
 const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>clamp(x)**2*(3-2*clamp(x))
@@ -10,7 +10,7 @@ function resize(){
  const ratio=Math.min(devicePixelRatio,3)
  w=canvas.width=Math.round(canvas.clientWidth*ratio)
  h=canvas.height=Math.round(canvas.clientHeight*ratio)
- scale=Math.min(w/116,h/192)
+ scale=Math.min(w/126,h/236)
  step=Math.max(.38,2.55*ratio/scale)
  layer.width=Math.ceil(114*scale);layer.height=Math.ceil(186*scale)
  ink.setTransform(scale,0,0,scale,layer.width/2,layer.height/2)
@@ -18,7 +18,7 @@ function resize(){
  ink.font='bold '+step*1.86+'px monospace'
  last=-1
 }
-resize();onresize=resize
+
 function palette(...colors){
  return Array.from({length:128},(_,i)=>{
  const f=i/128*(colors.length-1),j=Math.floor(f)
@@ -86,21 +86,97 @@ function draw(k){
  petal(-1,1);petal(1,1);petal(0,2)
  for(const [x,y,color,c] of cells.values()){ink.fillStyle=color;ink.fillText(c,x,y)}
 }
+const scene=document.createElement('canvas'),bg=scene.getContext('2d')
+let flakes=[],stars=[],unit,centerY
+function landscape(){
+ resize()
+ scene.width=w;scene.height=h
+ centerY=Math.min(h*.91-83*scale,h*.59)
+ unit=Math.max(w/440,h/330,2.25*Math.min(devicePixelRatio,3))
+ let seed=703
+ function rand(){seed=(seed*16807)%2147483647;return seed/2147483647}
+ const R=Math.min(w*.095,h*.079),mx=w*.78,my=h*.156
+ const snow=palette([26,35,74],[63,83,139],[125,159,209],[213,232,255])
+ const moon=palette([149,170,226],[255,230,191],[255,252,236])
+ const sky=palette([13,15,37],[33,34,76],[77,82,143],[161,168,212])
+ bg.textAlign='center';bg.textBaseline='middle'
+ bg.font='bold '+unit*1.8+'px monospace'
+ function dot(x,y,c,s){bg.fillStyle=c;bg.fillText(s,x,y)}
+ const horizon=x=>h*(.646+.017*sin(x/w*9)+.011*sin(x/w*17))
+ for(let x=0;x<w;x+=unit){
+ const u=x/w,edge=horizon(x)
+ const ridge=h*(.56+.032*sin(14*u)+.018*sin(37*u)+.008*sin(99*u)) +rand()*unit
+ for(let y=0;y<h;y+=unit*1.45){
+ const d=Math.hypot(x-mx,y-my)/R,v=y/h,n=rand()
+ if(d<1){
+ const pits=sin(x/R*13+sin(y/R*8)*2)+sin(y/R*17+x/R*5)
+ const l=clamp(.91-.28*d**4+.09*pits+.15*n)
+ dot(x,y,moon[Math.floor(l*127)],'o8%#@@'[Math.floor(l*5)])
+ }else if(y<ridge){
+ const glow=Math.exp((1-d)*1.25)
+ const l=clamp(.05+v*.83+glow*.86+.06*n)
+ dot(x,y,sky[Math.floor(127*l)],'...::-~=+*#'[Math.floor(10*l)])
+ }else if(y<edge){
+ const r=(y-ridge)/h
+ dot(x,y,snow[Math.floor(127*clamp(.18+.38*Math.exp(-r*50)+.1*n))],r<.009?'^':n<.6?':':'-')
+ }else{
+ const z=(y-edge)/(h-edge)
+ const ripple=sin(v*88+4*sin(8*u))+sin(v*160+u*11)
+ const l=clamp(.73-.34*z+.075*ripple+.17*n+.12*Math.exp(-((u-.78)**2)*35))
+ dot(x,y,snow[Math.floor(l*127)],'.,-~=+*#'[Math.floor(l*7)])
+ }
+ }
+ }
+ // Distant evergreens on the far side of the snow.
+ for(let i=0;i<155;i++){
+ const x=rand()*w,H=(.012+.07*rand()**3)*h,y=horizon(x)+rand()*h*.015
+ for(let t=0;t<H;t+=unit*1.25){
+ let width=t*(.16+.08*sin(t/H*22))
+ for(let j=-Math.floor(width/unit);j<=width/unit;j++)dot(x+j*unit,y-H+t,j<0?'#20264c':'#323961',j===0?'|':'^')
+ }
+ }
+ const tones=[['#723a85','#e580c4','#ffd6ed'],['#563c95','#ae82ef','#e1ceff'],['#8d3c68','#ef6588','#ffc5c0'],['#5857a3','#9cacf9','#f7efff']]
+ const buds=[]
+ for(let i=0;i<Math.min(2400,w/unit*5);i++){
+ const x=rand()*w,z=rand()**2,y=horizon(x)+z*h*.4
+ if(Math.abs(x-w*.5)<scale*(8+z*25) || rand()<z*.64)continue
+ buds.push({x,y,z,size:(.002+.010*z*z)*h*(.64+rand()*.67),colors:tones[Math.floor(rand()*4)]})
+ }
+ for(const {x,y,z,size,colors} of buds.sort((a,b)=>a.y-b.y)){
+ bg.font='bold '+size*1.72+'px monospace'
+ bg.globalAlpha=.56+.42*z
+ const rows=["vVv","(W)"," | ","\\|/"," | "]
+ for(let r=0;r<5;r++)for(let j=0;j<3;j++){
+ const c=rows[r][j]
+ if(c!==' ')dot(x+(j-1)*size,y+(r-4)*size*1.28,r<2?colors[r===0?2:j===1?1:0]:j===0?'#58a5a4':'#214459',c)
+ }
+ }
+ bg.globalAlpha=1
+ stars=Array.from({length:125},()=>[rand()*w,rand()*h*.52,rand()*7])
+ flakes=Array.from({length:Math.round(150+w/h*95)},()=>[rand(),rand(),rand(),rand()*7])
+}
+landscape();onresize=landscape
 let start
 function loop(now){
  start??=now
- const seconds=(now-start)/1000,k=Math.min(1,Math.floor(Math.max(0,seconds-.45)*30)/120)
+ const t=(now-start)/1000,k=Math.min(1,Math.floor(Math.max(0,t-.45)*30)/120)
  if(k!==last){draw(k);last=k}
- ctx.clearRect(0,0,w,h)
+ ctx.clearRect(0,0,w,h);ctx.drawImage(scene,0,0)
  ctx.textAlign='center';ctx.textBaseline='middle'
- for(let i=1;i<=190;i++){
- const x=(sin(i*394.37)*.5+.5)*w,y=(cos(i*139.23)*.5+.5)*h
- const bright=.5+.5*sin(i+seconds*1.4)
- ctx.fillStyle='rgba(226,205,255,'+(.14+.54*bright)+')'
- ctx.font=(scale*(i%13?1.6:2.6+bright))+'px monospace'
- ctx.fillText(i%13?'.':i%2?'+':'*',x,y)
+ ctx.fillStyle='#fff4dd';ctx.font=unit*3+'px monospace'
+ for(const [x,y,p] of stars){ctx.globalAlpha=.53+.43*sin(t+p);ctx.fillText(p>6?'+':'.',x,y)}
+ for(let pass=0;pass<2;pass++){
+ if(pass){ctx.globalAlpha=1;ctx.drawImage(layer,(w-layer.width)/2,centerY-layer.height/2)}
+ ctx.fillStyle='#e4f5ff'
+ for(const [a,b,z,p] of flakes){
+ if((z>.82)!==Boolean(pass))continue
+ const x=((a+t*.012*z+.028*sin(p+t*.65)+1)%1)*w,y=(b+t*(.026+.074*z))%1*h
+ ctx.globalAlpha=.38+.52*z
+ ctx.font=unit*(2+Math.floor(z*3))+'px monospace'
+ ctx.fillText(z>.9?'*':z>.76?'+':'.',x,y)
  }
- ctx.drawImage(layer,(w-layer.width)/2,(h-layer.height)/2)
+ }
+ ctx.globalAlpha=1
  requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop)
