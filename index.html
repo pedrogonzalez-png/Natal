@@ -1,6 +1,6 @@
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tulipa de Natal</title>
 <style>body{margin:0;background:#090914;overflow:hidden}canvas{display:block;width:100vw;height:100dvh}</style>
-<canvas role="img" aria-label="Tulipa lilás em caracteres ASCII que se abre lentamente sob a lua, em um campo de tulipas com neve caindo"></canvas>
+<canvas role="img" aria-label="Tulipa lilás em caracteres ASCII que se abre lentamente sob a lua, em um campo de tulipas com neve caindo. Fogos de artifício formam Feliz Natal no céu."></canvas>
 <script>
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),{sin,cos,PI,sqrt}=Math
 const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>clamp(x)**2*(3-2*clamp(x))
@@ -194,6 +194,71 @@ function landscape(){
 }
 landscape();onresize=landscape
 let start
+// Each bit is a landing position for one bright ember.
+const letters={
+ F:[31,16,16,30,16,16,16],E:[31,16,16,30,16,16,31],
+ L:[16,16,16,16,16,16,31],I:[31,4,4,4,4,4,31],
+ Z:[31,1,2,4,8,16,31],N:[17,25,25,21,19,19,17],
+ A:[14,17,17,31,17,17,17],T:[31,4,4,4,4,4,4]
+}
+const words=['FELIZ','NATAL'].map(word=>{
+ const points=[]
+ for(let i=0;i<word.length;i++)letters[word[i]].forEach((bits,y)=>{
+ for(let x=0;x<5;x++)if(bits&(16>>x))points.push([7*i+x-16,y-3])
+ })
+ return points
+})
+const sparks=['#fff3bb','#ffb976','#ff9dc5','#bda4ff','#92eaff']
+function fireworks(t){
+ if(t<3.1)return
+ const stacked=w/h<1.04
+ const gap=stacked?Math.min(w*.017,h*.016):Math.min(w*.0085,h*.014)
+ const size=Math.max(gap,unit*2.7)
+ function mark(x,y,c,color,alpha){
+ ctx.globalAlpha=clamp(alpha);ctx.fillStyle=color;ctx.fillText(c,x,y)
+ }
+ function rocket(age,x,y,base,color){
+ if(age< -1.4||age>1.9)return
+ ctx.font='bold '+size*1.18+'px monospace'
+ for(let i=0;i<21;i++){
+ const p=(age+1.4-i*.027)/1.4
+ if(p<0||p>1)continue
+ const q=p*(1.55-.55*p)
+ mark(base+(x-base)*p+sin(p*10)*gap,h*.6+(y-h*.6)*q,i===0?'*':i%4?'.':'+',i<3?'#fffce4':color,1-i/21)
+ }
+ if(age<0)return
+ const radius=Math.min(h*.142,w*.153)*(1-Math.exp(-age*3.4))
+ for(let j=0;j<46;j++){
+ const angle=j*2.39996,r=radius*(.52+.48*sin(j*327)**2)
+ for(let m=0;m<3;m++){
+ const d=r*(1-.063*m)
+ mark(x+d*cos(angle),y+d*sin(angle)+h*.078*age*age,m?'.':j%3?'+':'*',j%4?color:'#fffbe5',(1-age/1.9)*(1-m*.27))
+ }
+ }
+ }
+ for(let n=0;n<2;n++){
+ const age=t-4.55-n*.47
+ const x=w*(stacked?.354:.374)+(stacked?0:(n-.5)*37*gap)
+ const y=h*(stacked?.15:.164)+(stacked?n*10*gap:0)
+ rocket(age,x,y,w*(n?.69:.14),n?'#ff91c9':'#ffce77')
+ if(age<0)continue
+ ctx.font='bold '+gap*1.65+'px monospace'
+ words[n].forEach(([dx,dy],i)=>{
+ const p=ease((age-.08-.15*sin(i)**2)/1.14)
+ const r=gap*11*sin(PI*p),a=i*2.4
+ const light=sin(t*3.6+i*17)
+ mark(x+dx*gap*p+r*cos(a),y+dy*gap*p+r*sin(a),light>.8?'*':light<-.7?'+':'#',
+ light>.45?'#fffbe6':n?'#ffb7d9':'#ffdc86',.94+.06*light)
+ })
+ }
+ // Later bursts stay clear of the words.
+ const elapsed=t-7.5
+ if(elapsed>=0){
+ const id=Math.floor(elapsed/3.4)
+ rocket(elapsed%3.4-1.4,w*(id%2?.139:.847),h*(stacked?.414:.34)+.025*h*sin(id),w*(id%2?.21:.78),sparks[id%5])
+ }
+ ctx.globalAlpha=1
+}
 function loop(now){
  start??=now
  const t=(now-start)/1000,k=Math.min(1,Math.floor(Math.max(0,t-.45)*30)/120)
@@ -214,6 +279,7 @@ function loop(now){
  }
  }
  ctx.globalAlpha=1
+ fireworks(t)
  requestAnimationFrame(loop)
 }
 requestAnimationFrame(loop)
