@@ -1,0 +1,107 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tulipa de Natal</title>
+<style>body{margin:0;background:#090914;overflow:hidden}canvas{display:block;width:100vw;height:100dvh}</style>
+<canvas role="img" aria-label="Tulipa lilás em caracteres ASCII que se abre lentamente"></canvas>
+<script>
+const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),{sin,cos,PI,sqrt}=Math
+const clamp=x=>Math.min(1,Math.max(0,x)),ease=x=>clamp(x)**2*(3-2*clamp(x))
+const layer=document.createElement('canvas'),ink=layer.getContext('2d')
+let w,h,scale,step,last=-1
+function resize(){
+ const ratio=Math.min(devicePixelRatio,3)
+ w=canvas.width=Math.round(canvas.clientWidth*ratio)
+ h=canvas.height=Math.round(canvas.clientHeight*ratio)
+ scale=Math.min(w/116,h/192)
+ step=Math.max(.38,2.55*ratio/scale)
+ layer.width=Math.ceil(114*scale);layer.height=Math.ceil(186*scale)
+ ink.setTransform(scale,0,0,scale,layer.width/2,layer.height/2)
+ ink.textAlign='center';ink.textBaseline='middle'
+ ink.font='bold '+step*1.86+'px monospace'
+ last=-1
+}
+resize();onresize=resize
+function palette(...colors){
+ return Array.from({length:128},(_,i)=>{
+ const f=i/128*(colors.length-1),j=Math.floor(f)
+ return 'rgb('+colors[j].map((v,k)=>Math.round(v+(colors[j+1][k]-v)*(f-j)))+')'
+ })
+}
+const leaf=palette([8,31,43],[15,77,79],[41,137,118],[100,203,151],[216,255,189])
+const silk=palette([40,13,68],[90,28,131],[143,64,207],[201,117,248],[249,180,247],[255,249,229])
+const gold=palette([156,66,21],[255,165,40],[255,228,125],[255,255,225])
+const glyphs=".,:;~-=+!irsxovuz*%#@"
+const cells=new Map()
+function strip(base,height,path,width,shade,pal){
+ const dy=step*1.51
+ for(let j=Math.floor(base/dy);j*dy>base-height;j--){
+ const t=(base-j*dy)/height,x=path(t),r=width(t)
+ if(r<=0)continue
+ for(let i=Math.ceil((x-r)/step);i*step<=x+r;i++){
+ const u=(i*step-x)/r
+ const v=clamp(shade(t,u)+.039*sin(i*417+j*137))
+ const ch=glyphs[Math.floor((.28+.71*v)*(glyphs.length-1))]
+ cells.set(j*2048+i,[i*step,j*dy,pal[Math.round(v*127)],ch])
+ }
+ }
+}
+function draw(k){
+ cells.clear()
+ ink.clearRect(-58,-94,116,188)
+ const stem=t=>6-10*t+5*sin(PI*t)
+ strip(83,96,stem,t=>2.4-.8*t,(t,u)=>.38+.14*t-.24*u+.12*cos(u*5)-.25*t**12,leaf)
+ for(const d of [1,-1]){
+ const left=d<0
+ strip(83,left?102:79,t=>6+d*((left?50:42)*t+4*sin(2*PI*t)-5*sin(PI*t)),
+ t=>(left?10:12)*sin(PI*t)**.83*(1.15-.38*t),
+ (t,u)=>{
+ const ridge=u+.5*sin(PI*1.6*t)*d
+ const vein=.042*cos(39*ridge)+.03*cos(74*ridge)
+ return .23+.42*t+.13*sin(PI*t)+.16*sin(4*ridge*d)+vein+.18*Math.abs(u)**12+.21*Math.exp(-450*ridge*ridge)
+ },leaf)
+ }
+ // Each petal unfurls from the same receptacle, with an independent delay.
+ function petal(d,row){
+ const front=row===2,back=row===0,side=row===1
+ const a=ease((k-(back?.14:front?.08:0))/(back?.86:front?.92:.87))
+ const H=front?53-28*a:side?57-20*a+d*2:67-5*a-Math.abs(d)*(6+5*a)
+ const reach=d*(side?9+35*a:back?7+21*a:0)
+ const W=front?16+6*a:side?13+2*a:15+a
+ strip(-10,H,t=>-4+reach*(1-(1-t)**1.65)-2*t+sin(PI*t)*(front?5:d*2)+t**6*(front?-6:2),
+ t=>W*sin(PI*t)**(front?.55:.51)*(1.23-.49*t)*(1+.035*sin(16*t+d)),
+ (t,u)=>{
+ const edge=Math.abs(u),q=u+.16*sin(t*4+row+d)+.14*u*u
+ const ribs=.048*cos(24*q+2*t)+.032*cos(54*q+t)+.024*sin(101*q)
+ const fold=.12*cos(5*q+row)+.075*sin(10*q+d)
+ const rim=.29*edge**12+.17*t**9
+ const light=.23+.5*t+.11*(1-u*u)-.09*u
+ return light+fold+ribs+rim+(back?-.085:0)+(side?.11*d*u:0)+.14*Math.exp(-90*(q+.36)**2)
+ },silk)
+ }
+ petal(0,0);petal(1,0);petal(-1,0)
+ for(let i=-3;i<=3;i++){
+ const H=36+cos(i*4)*3-Math.abs(i)
+ const stalk=t=>-4+i*3.15*t-1.6*t*t
+ strip(-10,H,stalk,t=>.55+.17*t,(t,u)=>.3+.52*t-.2*u,gold)
+ strip(-8-H,5,t=>stalk(1)+i*t*.37,t=>1.25*sqrt(sin(PI*t)),(t,u)=>.55+.25*t-.23*u,gold)
+ }
+ petal(-1,1);petal(1,1);petal(0,2)
+ for(const [x,y,color,c] of cells.values()){ink.fillStyle=color;ink.fillText(c,x,y)}
+}
+let start
+function loop(now){
+ start??=now
+ const seconds=(now-start)/1000,k=Math.min(1,Math.floor(Math.max(0,seconds-.45)*30)/120)
+ if(k!==last){draw(k);last=k}
+ ctx.clearRect(0,0,w,h)
+ ctx.textAlign='center';ctx.textBaseline='middle'
+ for(let i=1;i<=190;i++){
+ const x=(sin(i*394.37)*.5+.5)*w,y=(cos(i*139.23)*.5+.5)*h
+ const bright=.5+.5*sin(i+seconds*1.4)
+ ctx.fillStyle='rgba(226,205,255,'+(.14+.54*bright)+')'
+ ctx.font=(scale*(i%13?1.6:2.6+bright))+'px monospace'
+ ctx.fillText(i%13?'.':i%2?'+':'*',x,y)
+ }
+ ctx.drawImage(layer,(w-layer.width)/2,(h-layer.height)/2)
+ requestAnimationFrame(loop)
+}
+requestAnimationFrame(loop)
+</script></html>
