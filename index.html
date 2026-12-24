@@ -217,22 +217,68 @@ function fireworks(t){
  function mark(x,y,c,color,alpha){
  ctx.globalAlpha=clamp(alpha);ctx.fillStyle=color;ctx.fillText(c,x,y)
  }
- function rocket(age,x,y,base,color){
- if(age< -1.4||age>1.9)return
- ctx.font='bold '+size*1.18+'px monospace'
- for(let i=0;i<21;i++){
- const p=(age+1.4-i*.027)/1.4
+ function rocket(age,x,y,base,color,style=0,mag=1,intro=false){
+ if(age< -1.4||age>3.2)return
+ const radius=Math.min(h*(intro?.132:.147),w*.149)*mag
+ const grain=Math.max(unit*1.4,radius*.074)
+ const white='#fff6db',accent=sparks[(style+3)%5]
+ const font=f=>ctx.font='bold '+grain*f+'px monospace'
+ const noise=i=>.5+.5*sin(i*317.37+style*5.9)
+ if(age<.77){
+ font(1.4)
+ for(let i=0;i<68;i++){
+ const s=i/68,p=1+(age-s*.77)/1.4
  if(p<0||p>1)continue
- const q=p*(1.55-.55*p)
- mark(base+(x-base)*p+sin(p*10)*gap,h*.6+(y-h*.6)*q,i===0?'*':i%4?'.':'+',i<3?'#fffce4':color,1-i/21)
+ const dx=base+(x-base)*p+sin(p*PI)*radius*.17
+ const dy=h*.596+(y-h*.596)*p*(1.68-.68*p)
+ mark(dx+sin(i*83)*s*grain*2,dy+grain*s*s*4,i===0?'@':i<5?'*':i%6?'.':'+',i<9?white:color,1-s)
+ }
  }
  if(age<0)return
- const radius=Math.min(h*.142,w*.153)*(1-Math.exp(-age*3.4))
- for(let j=0;j<46;j++){
- const angle=j*2.39996,r=radius*(.52+.48*sin(j*327)**2)
- for(let m=0;m<3;m++){
- const d=r*(1-.063*m)
- mark(x+d*cos(angle),y+d*sin(angle)+h*.078*age*age,m?'.':j%3?'+':'*',j%4?color:'#fffbe5',(1-age/1.9)*(1-m*.27))
+ const fade=clamp((intro?1.9:3.15)-age)
+ const drag=s=>1-Math.exp(-2.85*s)
+ const gravity=s=>radius*s*s*(style===2?.21:.105)
+ if(age<.28){
+ font(2.1)
+ for(let j=0;j<36;j++){
+ const a=j*2.4,r=radius*age*(.6+noise(j))
+ mark(x+r*cos(a),y+r*sin(a),j%2?'*':'#',white,1-age/.28)
+ }
+ }
+ // Long, curved outer trails and a faster fading inner crown.
+ for(let band=0;band<2;band++){
+ const count=band?33:68
+ const delay=band?.16:0
+ const u=age-delay
+ if(u<0)continue
+ font(band?1:1.18)
+ for(let i=0;i<count;i++){
+ const a=i*2*PI/count+style*.77+band*.43
+ const seed=noise(i+band*93)
+ const reach=radius*(band?.53:1)*(style===1?.96+.04*seed:.59+.41*seed)
+ const dx=cos(a)*reach,dy=sin(a)*reach*(style===1?.7:1)
+ const life=(band?1.34:2.15)+seed*.8
+ const alpha=fade*clamp((life-u)*1.3)
+ if(alpha<=0)continue
+ const trail=style===2?14:9
+ for(let j=trail;j>=0;j--){
+ const s=u-j*(.035+.051*u)
+ if(s<0)continue
+ const d=drag(s),f=j/trail
+ const xx=x+dx*d+radius*.042*s*s
+ const yy=y+dy*d+gravity(s)*(.8+seed*.5)
+ const glyph=j===0?(sin(i*72+t*15)>.32?'*':'+'):j<3?':':'.'
+ mark(xx,yy,glyph,j===0?white:band?accent:color,alpha*(1-.73*f))
+ }
+ // Delayed crackling stars at the ends of selected spokes.
+ const b=u-.69-seed*.26
+ if(!band&&i%5===0&&b>0&&b<1.16){
+ const cx=x+dx*drag(u),cy=y+dy*drag(u)+gravity(u)
+ for(let m=0;m<12;m++){
+ const v=m*2.4+i,dist=radius*(.08+.092*noise(m+i))*drag(b)
+ mark(cx+dist*cos(v),cy+dist*sin(v)+gravity(b),m%4?'.':'*',m%2?accent:white,fade*(1-b/1.16)*(.68+.32*sin(m+t*27)))
+ }
+ }
  }
  }
  }
@@ -240,7 +286,7 @@ function fireworks(t){
  const age=t-4.55-n*.47
  const x=w*(stacked?.354:.374)+(stacked?0:(n-.5)*37*gap)
  const y=h*(stacked?.15:.164)+(stacked?n*10*gap:0)
- rocket(age,x,y,w*(n?.69:.14),n?'#ff91c9':'#ffce77')
+ rocket(age,x,y,w*(n?.69:.14),n?'#ff91c9':'#ffce77',n,1,true)
  if(age<0)continue
  ctx.font='bold '+gap*1.65+'px monospace'
  words[n].forEach(([dx,dy],i)=>{
@@ -252,10 +298,13 @@ function fireworks(t){
  })
  }
  // Later bursts stay clear of the words.
- const elapsed=t-7.5
- if(elapsed>=0){
- const id=Math.floor(elapsed/3.4)
- rocket(elapsed%3.4-1.4,w*(id%2?.139:.847),h*(stacked?.414:.34)+.025*h*sin(id),w*(id%2?.21:.78),sparks[id%5])
+ const elapsed=t-7.35
+ const current=Math.floor(elapsed/2.35)
+ for(let id=Math.max(0,current-2);id<=current;id++){
+ const left=id%2===1,age=elapsed-id*2.35-1.4
+ const x=w*(left?.157:.843),y=h*(stacked?.426:.374)+.017*h*sin(id*4)
+ rocket(age,x,y,w*(left?.25:.75),sparks[(id+2)%5],id%3)
+ if(id%3!==1)rocket(age-.51,x+(left?1:-1)*Math.min(w*.105,h*.13),y+h*.086,w*(left?.18:.82),sparks[(id+4)%5],1,.52)
  }
  ctx.globalAlpha=1
 }
