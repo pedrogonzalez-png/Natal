@@ -10,8 +10,8 @@ function resize(){
  const ratio=Math.min(devicePixelRatio,3)
  w=canvas.width=Math.round(canvas.clientWidth*ratio)
  h=canvas.height=Math.round(canvas.clientHeight*ratio)
- scale=Math.min(w/126,h/236)
- step=Math.max(.38,2.55*ratio/scale)
+ scale=Math.min(w/173,h/322)
+ step=Math.max(.38,1.96*ratio/scale)
  layer.width=Math.ceil(114*scale);layer.height=Math.ceil(186*scale)
  ink.setTransform(scale,0,0,scale,layer.width/2,layer.height/2)
  ink.textAlign='center';ink.textBaseline='middle'
@@ -43,9 +43,9 @@ function strip(base,height,path,width,shade,pal){
  }
  }
 }
-function draw(k){
+function draw(k,silkColor=silk,target=ink){
  cells.clear()
- ink.clearRect(-58,-94,116,188)
+ target.clearRect(-58,-94,116,188)
  const stem=t=>6-10*t+5*sin(PI*t)
  strip(83,96,stem,t=>2.4-.8*t,(t,u)=>.38+.14*t-.24*u+.12*cos(u*5)-.25*t**12,leaf)
  for(const d of [1,-1]){
@@ -74,7 +74,7 @@ function draw(k){
  const rim=.29*edge**12+.17*t**9
  const light=.23+.5*t+.11*(1-u*u)-.09*u
  return light+fold+ribs+rim+(back?-.085:0)+(side?.11*d*u:0)+.14*Math.exp(-90*(q+.36)**2)
- },silk)
+ },silkColor)
  }
  petal(0,0);petal(1,0);petal(-1,0)
  for(let i=-3;i<=3;i++){
@@ -84,14 +84,16 @@ function draw(k){
  strip(-8-H,5,t=>stalk(1)+i*t*.37,t=>1.25*sqrt(sin(PI*t)),(t,u)=>.55+.25*t-.23*u,gold)
  }
  petal(-1,1);petal(1,1);petal(0,2)
- for(const [x,y,color,c] of cells.values()){ink.fillStyle=color;ink.fillText(c,x,y)}
+ target.fillStyle="#090d20"
+ for(const [x,y] of cells.values())target.fillRect(x-step*.54,y-step*.8,step*1.08,step*1.6)
+ for(const [x,y,color,c] of cells.values()){target.fillStyle=color;target.fillText(c,x,y)}
 }
 const scene=document.createElement('canvas'),bg=scene.getContext('2d')
 let flakes=[],stars=[],unit,centerY
 function landscape(){
  resize()
  scene.width=w;scene.height=h
- centerY=Math.min(h*.91-83*scale,h*.59)
+ centerY=h*.841-83*scale
  unit=Math.max(w/440,h/330,2.25*Math.min(devicePixelRatio,3))
  let seed=703
  function rand(){seed=(seed*16807)%2147483647;return seed/2147483647}
@@ -102,10 +104,10 @@ function landscape(){
  bg.textAlign='center';bg.textBaseline='middle'
  bg.font='bold '+unit*1.8+'px monospace'
  function dot(x,y,c,s){bg.fillStyle=c;bg.fillText(s,x,y)}
- const horizon=x=>h*(.646+.017*sin(x/w*9)+.011*sin(x/w*17))
+ const horizon=x=>h*(.602+.018*sin(x/w*9)+.011*sin(x/w*17))
  for(let x=0;x<w;x+=unit){
  const u=x/w,edge=horizon(x)
- const ridge=h*(.56+.032*sin(14*u)+.018*sin(37*u)+.008*sin(99*u)) +rand()*unit
+ const ridge=h*(.504+.032*sin(14*u)+.018*sin(37*u)+.008*sin(99*u)) +rand()*unit
  for(let y=0;y<h;y+=unit*1.45){
  const d=Math.hypot(x-mx,y-my)/R,v=y/h,n=rand()
  if(d<1){
@@ -121,9 +123,13 @@ function landscape(){
  dot(x,y,snow[Math.floor(127*clamp(.18+.38*Math.exp(-r*50)+.1*n))],r<.009?'^':n<.6?':':'-')
  }else{
  const z=(y-edge)/(h-edge)
- const ripple=sin(v*88+4*sin(8*u))+sin(v*160+u*11)
- const l=clamp(.73-.34*z+.075*ripple+.17*n+.12*Math.exp(-((u-.78)**2)*35))
- dot(x,y,snow[Math.floor(l*127)],'.,-~=+*#'[Math.floor(l*7)])
+ const bank=z*4.4+.31*sin(8*u+z*3)+.19*sin(15*u-2*z)
+ const crest=bank-Math.floor(bank)
+ const light=Math.exp(-((u-.78+.05*sin(z*11))**2)/(0.009+.05*z))
+ const dune=.21*Math.exp(-crest*5)-.12*sin(PI*crest)
+ const shade=clamp(.70-.135*z+dune+.22*light+.17*n+.035*sin(29*u+32*z))
+ const mark=n>.992?'*':crest<.022?'_':'.:;+oxo%#*'[Math.floor(shade*9)]
+ dot(x,y,snow[Math.floor(shade*127)],mark)
  }
  }
  }
@@ -135,23 +141,54 @@ function landscape(){
  for(let j=-Math.floor(width/unit);j<=width/unit;j++)dot(x+j*unit,y-H+t,j<0?'#20264c':'#323961',j===0?'|':'^')
  }
  }
- const tones=[['#723a85','#e580c4','#ffd6ed'],['#563c95','#ae82ef','#e1ceff'],['#8d3c68','#ef6588','#ffc5c0'],['#5857a3','#9cacf9','#f7efff']]
+ // Reuse the six-petal model at several stages of bloom.
+ const colors=[silk,palette([62,12,64],[170,35,92],[255,105,154],[255,220,214]),
+ palette([34,24,98],[94,79,201],[163,178,255],[242,245,255]),
+ palette([97,29,67],[201,66,92],[255,156,126],[255,239,190])]
+ const saved=step
+ const flowers=Array.from({length:16},(_,i)=>{
+ const tile=document.createElement('canvas')
+ tile.width=228;tile.height=372
+ const brush=tile.getContext('2d')
+ brush.setTransform(2,0,0,2,114,186)
+ brush.textAlign='center';brush.textBaseline='middle'
+ step=2.8;brush.font='bold 5.6px monospace'
+ draw(.16+.21*Math.floor(i/4)+.05*rand(),colors[i%4],brush)
+ return tile
+ })
+ step=saved
  const buds=[]
- for(let i=0;i<Math.min(2400,w/unit*5);i++){
- const x=rand()*w,z=rand()**2,y=horizon(x)+z*h*.4
- if(Math.abs(x-w*.5)<scale*(8+z*25) || rand()<z*.64)continue
- buds.push({x,y,z,size:(.002+.010*z*z)*h*(.64+rand()*.67),colors:tones[Math.floor(rand()*4)]})
+ for(let row=0;row<16;row++){
+ const depth=(row/15)**1.55
+ const size=h*(.028+.162*depth**1.6)
+ for(let x=-size*.25;x<w+size*.35;x+=size*(.48+rand()*.46)){
+ const z=depth+.048*rand()
+ const y=horizon(x)+(h-horizon(x))*z
+ const path=w*.5+sin(z*11)*w*.052*(1-z)
+ if(Math.abs(x-path)<scale*(11+32*z)+size*.21)continue
+ if(rand()<.21+.16*sin(x/w*20+row*.8))continue
+ buds.push({x,y,z,size:size*(.72+.45*rand()),sprite:flowers[Math.floor(rand()*16)],tilt:rand()*.42-.21})
  }
- for(const {x,y,z,size,colors} of buds.sort((a,b)=>a.y-b.y)){
- bg.font='bold '+size*1.72+'px monospace'
- bg.globalAlpha=.56+.42*z
- const rows=["vVv","(W)"," | ","\\|/"," | "]
- for(let r=0;r<5;r++)for(let j=0;j<3;j++){
- const c=rows[r][j]
- if(c!==' ')dot(x+(j-1)*size,y+(r-4)*size*1.28,r<2?colors[r===0?2:j===1?1:0]:j===0?'#58a5a4':'#214459',c)
  }
+ function shadow(x,y,r){
+ bg.font='bold '+unit*1.8+'px monospace'
+ for(let j=-2;j<=2;j++)for(let i=-r;i<r;i+=unit){
+ const f=1-(i/r)**2-(j/2.5)**2
+ if(f<=0)continue
+ bg.globalAlpha=f*.92
+ dot(x+i,y+j*unit,'#121835','#')
  }
  bg.globalAlpha=1
+ }
+ shadow(w/2+6*scale,h*.841,scale*28)
+ for(const {x,y,z,size,sprite,tilt} of buds.sort((a,b)=>a.y-b.y)){
+ if(z>.36)shadow(x-size*.06,y,size*.26)
+ bg.save()
+ bg.translate(x,y);bg.rotate(tilt)
+ bg.globalAlpha=.58+.42*clamp(z*1.6)
+ bg.drawImage(sprite,-.306*size,-.946*size,.613*size,size)
+ bg.restore()
+ }
  stars=Array.from({length:125},()=>[rand()*w,rand()*h*.52,rand()*7])
  flakes=Array.from({length:Math.round(150+w/h*95)},()=>[rand(),rand(),rand(),rand()*7])
 }
